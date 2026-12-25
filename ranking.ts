@@ -49,12 +49,10 @@ export function rankProjects(
     entry.threadCount += 1;
     entry.lastUsedAt = Math.max(entry.lastUsedAt ?? 0, thread.updatedAt);
   }
-  const position = new Map(projectIds.map((id, index) => [id, index]));
   return [...usage.values()].sort(
     (left, right) =>
       right.score - left.score ||
-      (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0) ||
-      (position.get(left.projectId) ?? 0) - (position.get(right.projectId) ?? 0),
+      (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0),
   );
 }
 
@@ -65,18 +63,17 @@ export interface ReorderMove {
 }
 
 /**
- * The moves that turn `current` into `desired`, one project at a time. Each
- * move names the neighbours it lands between, which are adjacent at that
- * moment, matching the server's `projects.reorder` contract.
+ * The moves that turn `current` into `desired`, one project at a time. Both
+ * lists must hold the same ids. Each move names the neighbours it lands
+ * between, which are adjacent at that moment, matching the server's
+ * `projects.reorder` contract.
  */
 export function planReorder(current: readonly string[], desired: readonly string[]): ReorderMove[] {
-  const wanted = new Set(desired);
-  const working = current.filter((id) => wanted.has(id));
+  const working = [...current];
   const moves: ReorderMove[] = [];
   desired.forEach((projectId, index) => {
     if (working[index] === projectId) return;
     const from = working.indexOf(projectId);
-    if (from === -1) return;
     moves.push({
       projectId,
       previousProjectId: index > 0 ? desired[index - 1]! : null,
