@@ -49,12 +49,10 @@ export function rankProjects(
     entry.threadCount += 1;
     entry.lastUsedAt = Math.max(entry.lastUsedAt ?? 0, thread.updatedAt);
   }
-  const position = new Map(projectIds.map((id, index) => [id, index]));
   return [...usage.values()].sort(
     (left, right) =>
       right.score - left.score ||
-      (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0) ||
-      (position.get(left.projectId) ?? 0) - (position.get(right.projectId) ?? 0),
+      (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0),
   );
 }
 
