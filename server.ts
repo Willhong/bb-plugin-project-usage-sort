@@ -18,6 +18,8 @@ import {
 } from "./ranking";
 
 const SECTION_ORDER_KEY = "sidebar.sectionOrder";
+/** The largest page bb will accept once it caps list calls. */
+const THREAD_PAGE_SIZE = 500;
 
 interface SortResult {
   ranked: (ProjectUsage & { name: string })[];
@@ -47,16 +49,18 @@ export default async function plugin(bb: BbPluginApi) {
     },
   });
 
+  // A future bb caps one list call, so read page by page. Without an `archived` filter
+  // the list holds active and archived threads. Keyed by id because a thread
+  // created or deleted between pages shifts the rows after it.
   async function listThreads(): Promise<UsageThread[]> {
-    const [active, archived] = await Promise.all([
-      bb.sdk.threads.list({}),
-      bb.sdk.threads.list({ archived: true }),
-    ]);
-    return [...active, ...archived].map((thread) => ({
-      projectId: thread.projectId,
-      parentThreadId: thread.parentThreadId,
-      updatedAt: thread.updatedAt,
-    }));
+    const byId = new Map<string, UsageThread>();
+    for (let offset = 0; ; offset += THREAD_PAGE_SIZE) {
+      const page = await bb.sdk.threads.list({ limit: THREAD_PAGE_SIZE, offset });
+      for (const { id, projectId, parentThreadId, updatedAt } of page) {
+        byId.set(id, { projectId, parentThreadId, updatedAt });
+      }
+      if (page.length < THREAD_PAGE_SIZE) return [...byId.values()];
+    }
   }
 
   async function rank(): Promise<{ currentIds: string[]; ranked: SortResult["ranked"] }> {
